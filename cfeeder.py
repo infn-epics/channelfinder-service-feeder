@@ -1,10 +1,11 @@
 ## Andrea Michelotti
 
-__version__ = "2.2.2"
+__version__ = "2.2.3"
 
 import argparse
 import os
 import requests
+import sys
 import yaml
 import logging
 import time
@@ -35,6 +36,22 @@ IOC_METADATA_KEYS = [
 # ---------------------------------------------------------------------------
 # ChannelFinder helpers
 # ---------------------------------------------------------------------------
+
+def login_problem(cf_url, auth):
+    """Why ChannelFinder would take no write from this account; None if the login is accepted.
+
+    Posts an empty list, which writes nothing. Reads cannot tell: ChannelFinder answers them
+    whatever the password. Nor can the 401 of a real write, which it also gives with a good
+    login when one channel of the batch belongs to somebody else.
+    """
+    try:
+        r = requests.post(f"{cf_url}/resources/channels", json=[], auth=auth, timeout=60)
+    except requests.RequestException as e:
+        return f"ChannelFinder does not answer at {cf_url}: {e}"
+    if r.status_code in (401, 403):
+        return f"ChannelFinder refused the login of '{auth[0]}' ({r.status_code}): check its password"
+    return None
+
 
 def ensure_property(cf_url, prop_name, owner, auth):
     """Create a ChannelFinder property if it does not already exist."""
@@ -717,6 +734,13 @@ def main():
         parser.error("--prune needs every IOC's PV list; it cannot be used with --ioc")
     if args.dry_run and not args.prune:
         parser.error("--dry-run reports what --prune would delete; add --prune")
+
+    # Without this a refused login only logged one error per batch, and the job ended as successful
+    if not args.dry_run:
+        problem = login_problem(args.cf_service_url, auth)
+        if problem:
+            logger.error(f"{problem}. Nothing was fed or deleted.")
+            sys.exit(1)
 
     # Cleanup passes
     if args.dry_run and (args.remove_no_timestamp or args.cleanup_days is not None):

@@ -83,6 +83,14 @@ touched; a prune that would delete more than `--prune-max-fraction` of the chann
 refused. Add `--dry-run` first to see what would go. Channels are read through the
 scroll API, so the cleanup passes see all channels, not only the first 10000.
 
+## When the login is refused
+
+Before anything else the feeder checks its login by posting an empty list, which writes
+nothing. If ChannelFinder refuses it, or does not answer, the feeder says so and ends with
+exit code 1, so the job shows as failed. A batch refused later (for example because one of
+its channels belongs to another user) is only logged, and the other batches go on.
+`--dry-run` writes nothing and skips the check.
+
 ## Channel Properties
 
 Each PV channel is created with these properties (when available):
