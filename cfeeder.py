@@ -1,6 +1,6 @@
 ## Andrea Michelotti
 
-__version__ = "2.2.3"
+__version__ = "2.2.4"
 
 import argparse
 import os
@@ -783,6 +783,7 @@ def main():
         ioc_names_to_feed = ioc_names
         logger.info(f"Processing {len(ioc_names)} IOC(s) from {args.pvlist_dir}")
 
+    failed = []
     for ioc_name in ioc_names_to_feed:
         try:
             process_ioc(
@@ -799,6 +800,7 @@ def main():
             )
         except Exception as e:
             logger.error(f"Error processing IOC {ioc_name}: {e}", exc_info=True)
+            failed.append(ioc_name)
 
     if args.prune:
         keep_names = set()
@@ -811,6 +813,11 @@ def main():
                 keep_iocs.append(ioc_name)
         prune_channels(args.cf_service_url, auth, args.username, keep_names, keep_iocs,
                        max_fraction=args.prune_max_fraction, dry_run=args.dry_run)
+
+    # One broken IOC is only logged; when most of them fail the fault is the feeder's or ChannelFinder's
+    if len(failed) > len(ioc_names_to_feed) / 2:
+        logger.error(f"{len(failed)} of {len(ioc_names_to_feed)} IOCs could not be fed: the run counts as failed")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

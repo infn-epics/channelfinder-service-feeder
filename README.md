@@ -91,6 +91,8 @@ exit code 1, so the job shows as failed. A batch refused later (for example beca
 its channels belongs to another user) is only logged, and the other batches go on.
 `--dry-run` writes nothing and skips the check.
 
+The run also ends with exit code 1 when more than half of the IOCs could not be processed.
+
 ## Channel Properties
 
 Each PV channel is created with these properties (when available):
