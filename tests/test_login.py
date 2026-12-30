@@ -85,6 +85,21 @@ class LoginTest(unittest.TestCase):
         cf.post = mock.Mock(side_effect=cfeeder.requests.ConnectionError("refused"))
         self.assertEqual(run(cf, "good"), 1)
 
+    def test_job_fails_when_most_iocs_fail_but_not_for_one(self):
+        whole = cfeeder.process_ioc
+
+        def broken(names):
+            def process(ioc_name, **kwargs):
+                if ioc_name in names:
+                    raise RuntimeError("no PVA client")
+                return whole(ioc_name=ioc_name, **kwargs)
+            return process
+
+        with mock.patch.object(cfeeder, "process_ioc", broken({"a"})):
+            self.assertEqual(run(FakeCF(), "good"), 0)
+        with mock.patch.object(cfeeder, "process_ioc", broken({"a", "b"})):
+            self.assertEqual(run(FakeCF(), "good"), 1)
+
     def test_dry_run_needs_no_login(self):
         cf = FakeCF()
         with mock.patch.object(cfeeder, "prune_channels"):
